@@ -3,17 +3,70 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Florian Musil – IT services</title>
+<title>Late invoices, followed up for you – Florian Musil</title>
+<meta name="description" content="Done-for-you payment reminders for HVAC, plumbing, roofing and electrical contractors on QuickBooks or Xero.">
 <style>
-body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:720px;margin:60px auto;padding:0 20px;line-height:1.6;color:#222}
-a{color:#1a5fb4}
+:root{--ink:#1c1c1c;--muted:#5c5c5c;--line:#e4e1da;--bg:#fbfaf7;--accent:#1f4e79}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;line-height:1.6;font-size:17px}
+main{max-width:680px;margin:0 auto;padding:64px 20px 40px}
+h1{font-size:2.3em;line-height:1.15;margin:0 0 .4em;letter-spacing:-.02em}
+h2{font-size:1.05em;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:3em 0 1em;font-weight:600}
+p{margin:0 0 1em}
+.sub{font-size:1.2em;color:var(--muted);margin-bottom:1.6em}
+a{color:var(--accent)}
+.btn{display:inline-block;background:var(--accent);color:#fff;text-decoration:none;padding:12px 22px;border-radius:6px;font-weight:600}
+.btn:hover{opacity:.9}
+ol.steps{list-style:none;padding:0;margin:0;counter-reset:s}
+ol.steps li{counter-increment:s;position:relative;padding:0 0 1.1em 2.6em}
+ol.steps li::before{content:counter(s);position:absolute;left:0;top:.1em;width:1.7em;height:1.7em;border:1.5px solid var(--accent);border-radius:50%;color:var(--accent);font-weight:600;font-size:.9em;display:flex;align-items:center;justify-content:center}
+ol.steps strong,ul.checks strong{display:block}
+ul.checks{padding-left:1.2em;margin:0}
+ul.checks li{margin-bottom:.6em}
+.offer{border:1.5px solid var(--accent);border-radius:8px;padding:20px 22px;background:#fff}
+.offer p{margin:0}
+footer{max-width:680px;margin:0 auto;padding:24px 20px 48px;border-top:1px solid var(--line);font-size:.9em;color:var(--muted)}
+@media (max-width:480px){h1{font-size:1.8em}main{padding-top:40px}}
 </style>
 </head>
 <body>
-<h1>Florian Musil – IT services</h1>
-<p>I set up invoice follow-up automation for contractors on QuickBooks and Xero: polite reminders that escalate step by step, stop when a payment posts, and a weekly report of who still owes what.</p>
-<p>Vienna, Austria · available 8am–1pm ET<br>
-Contact: <a href="mailto:florian@musilautomation.com">florian@musilautomation.com</a></p>
-<p><a href="/privacy">Privacy notice &amp; legal notice</a></p>
+<main>
+
+<h1>Late invoices, followed up for you.</h1>
+<p class="sub">Done-for-you payment reminders for HVAC, plumbing, roofing and electrical contractors on QuickBooks or Xero.</p>
+<p><a class="btn" href="mailto:florian@musilautomation.com">Email me</a></p>
+
+<h2>How it works</h2>
+<ol class="steps">
+<li><strong>An invoice goes past due.</strong>A friendly reminder goes out from your own email address.</li>
+<li><strong>Still unpaid?</strong>A firmer follow-up goes out.</li>
+<li><strong>Payment posts in QuickBooks or Xero.</strong>Reminders for that invoice stop automatically.</li>
+<li><strong>Every Monday.</strong>You get a list of who owes what.</li>
+</ol>
+
+<h2>You stay in control</h2>
+<ul class="checks">
+<li>You approve every reminder before it goes live.</li>
+<li>General contractors are only contacted with your approval.</li>
+<li>You decide who gets reminders.</li>
+</ul>
+
+<h2>Founding clients</h2>
+<div class="offer">
+<p>I'm taking on 3 US contractors as founding clients: no setup fee, from $500/month, cancel any month.</p>
+</div>
+
+<h2>Who you're working with</h2>
+<p>Florian Musil, independent IT services, Vienna, Austria.<br>
+I build and run the automation myself — you deal with one person.</p>
+
+<h2>Contact</h2>
+<p><a href="mailto:florian@musilautomation.com">florian@musilautomation.com</a><br>
+Available 8am–1pm ET</p>
+
+</main>
+<footer>
+<a href="/privacy">Privacy notice &amp; legal notice</a>
+</footer>
 </body>
 </html>
