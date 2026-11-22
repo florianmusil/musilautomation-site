@@ -3,70 +3,306 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Late invoices, followed up for you – Florian Musil</title>
-<meta name="description" content="Done-for-you payment reminders for HVAC, plumbing, roofing and electrical contractors on QuickBooks or Xero.">
+<title>Companies hiring in your niche, every week – Florian Musil</title>
+<meta name="description" content="A done-for-you weekly list for specialized recruiting firms: the companies in your region that just posted the roles you place, with a first email drafted.">
+<meta property="og:title" content="Companies hiring in your niche, every week">
+<meta property="og:description" content="A done-for-you weekly list for specialized recruiting firms, with a first email drafted.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://musilautomation.com/">
+<meta name="theme-color" content="#1F4D3F">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231F4D3F'/%3E%3Cpath d='M8 23V9h3.2l4.8 8 4.8-8H24v14h-3v-8.6L16.9 21h-1.8L11 14.4V23z' fill='%23fff'/%3E%3C/svg%3E">
 <style>
-:root{--ink:#1c1c1c;--muted:#5c5c5c;--line:#e4e1da;--bg:#fbfaf7;--accent:#1f4e79}
+:root{
+  --green:#1F4D3F;--green-deep:#163a2f;--mark:#CFE3D7;--ink:#14201b;--muted:#54635c;
+  --line:#dde5e0;--paper:#f7f9f6;--white:#fff;
+  --sans:"Schibsted Grotesk",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --wrap:1080px;
+}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;line-height:1.6;font-size:17px}
-main{max-width:680px;margin:0 auto;padding:64px 20px 40px}
-h1{font-size:2.3em;line-height:1.15;margin:0 0 .4em;letter-spacing:-.02em}
-h2{font-size:1.05em;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:3em 0 1em;font-weight:600}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--white);color:var(--ink);font-family:var(--sans);font-size:17px;line-height:1.6}
+a{color:var(--green)}
+a:focus-visible,summary:focus-visible{outline:3px solid var(--mark);outline-offset:3px;border-radius:4px}
+.wrap{max-width:var(--wrap);margin:0 auto;padding:0 24px}
+h1,h2,h3{line-height:1.12;letter-spacing:-.02em;margin:0}
+h2{font-size:clamp(1.7rem,3.4vw,2.3rem)}
+h3{font-size:1.1rem;letter-spacing:-.01em}
 p{margin:0 0 1em}
-.sub{font-size:1.2em;color:var(--muted);margin-bottom:1.6em}
-a{color:var(--accent)}
-.btn{display:inline-block;background:var(--accent);color:#fff;text-decoration:none;padding:12px 22px;border-radius:6px;font-weight:600}
-.btn:hover{opacity:.9}
-ol.steps{list-style:none;padding:0;margin:0;counter-reset:s}
-ol.steps li{counter-increment:s;position:relative;padding:0 0 1.1em 2.6em}
-ol.steps li::before{content:counter(s);position:absolute;left:0;top:.1em;width:1.7em;height:1.7em;border:1.5px solid var(--accent);border-radius:50%;color:var(--accent);font-weight:600;font-size:.9em;display:flex;align-items:center;justify-content:center}
-ol.steps strong,ul.checks strong{display:block}
-ul.checks{padding-left:1.2em;margin:0}
-ul.checks li{margin-bottom:.6em}
-.offer{border:1.5px solid var(--accent);border-radius:8px;padding:20px 22px;background:#fff}
-.offer p{margin:0}
-footer{max-width:680px;margin:0 auto;padding:24px 20px 48px;border-top:1px solid var(--line);font-size:.9em;color:var(--muted)}
-@media (max-width:480px){h1{font-size:1.8em}main{padding-top:40px}}
+.eyebrow{font-size:.8rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--green);margin:0 0 .9rem}
+.mark{background:var(--mark);color:var(--green-deep);padding:0 .22em;border-radius:.14em;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.btn{display:inline-block;font-weight:700;text-decoration:none;border-radius:8px;padding:14px 22px;line-height:1.2;transition:transform .12s ease,background .12s ease}
+.btn:hover{transform:translateY(-1px)}
+.btn-light{background:var(--white);color:var(--green-deep)}
+.btn-ghost{color:var(--white);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55)}
+.btn-ghost:hover{background:rgba(255,255,255,.1)}
+
+/* header */
+header{background:var(--green);color:var(--white)}
+.nav{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:18px;padding-bottom:18px}
+.brand{font-weight:800;letter-spacing:-.01em;color:var(--white);text-decoration:none;font-size:1.05rem}
+.nav nav{display:flex;gap:26px;align-items:center}
+.nav nav a{color:rgba(255,255,255,.86);text-decoration:none;font-size:.95rem}
+.nav nav a:hover{color:var(--white);text-decoration:underline;text-underline-offset:5px}
+.nav nav a.navbtn{background:var(--white);color:var(--green-deep);font-weight:700;padding:9px 15px;border-radius:7px}
+.nav nav a.navbtn:hover{text-decoration:none}
+
+/* hero */
+.hero{background:var(--green);color:var(--white);padding:44px 0 96px}
+.hero-grid{display:grid;grid-template-columns:.95fr 1.05fr;gap:48px;align-items:center}
+.hero h1{font-size:clamp(2.25rem,5.2vw,3.55rem);font-weight:800}
+.hero .sub{font-size:1.18rem;color:rgba(255,255,255,.88);max-width:33rem;margin:1.25rem 0 1.9rem}
+.cta{display:flex;flex-wrap:wrap;gap:12px}
+.hero .note{font-size:.92rem;color:rgba(255,255,255,.72);margin:1.1rem 0 0}
+
+/* sample card */
+.card{background:var(--white);color:var(--ink);border-radius:14px;box-shadow:0 22px 50px -18px rgba(0,0,0,.45);overflow:hidden}
+.card-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:16px 20px 13px;border-bottom:1px solid var(--line)}
+.card-head strong{font-size:1rem;letter-spacing:-.01em}
+.card-head span{font-size:.8rem;color:var(--muted);white-space:nowrap}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th{font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);text-align:left;font-weight:700;padding:10px 20px 8px}
+td{padding:9px 20px;border-top:1px solid var(--line);vertical-align:top;line-height:1.4}
+td.co{font-weight:700;width:40%}
+td.ro .ci{display:block;font-size:.82rem;color:var(--muted)}
+td.dt,th.dt{white-space:nowrap;text-align:right;color:var(--muted)}
+td.dt{font-variant-numeric:tabular-nums}
+.card-foot{background:var(--paper);border-top:1px solid var(--line);padding:12px 20px;font-size:.82rem;color:var(--muted)}
+
+/* sections */
+section{padding:84px 0}
+.alt{background:var(--paper);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.lead{font-size:1.12rem;color:var(--muted);max-width:40rem;margin:1rem 0 0}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-top:-44px;background:var(--white);position:relative;box-shadow:0 10px 30px -22px rgba(20,32,27,.5)}
+.facts div{padding:22px 24px;border-left:1px solid var(--line)}
+.facts div:first-child{border-left:0}
+.facts strong{display:block;font-size:1.02rem;letter-spacing:-.01em;margin-bottom:.2rem}
+.facts span{font-size:.93rem;color:var(--muted)}
+.steps{list-style:none;margin:44px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:28px;counter-reset:s}
+.steps li{counter-increment:s;border-top:2px solid var(--green);padding-top:18px}
+.steps li::before{content:"0" counter(s);display:block;font-family:var(--mono);font-size:.85rem;color:var(--green);font-weight:700;margin-bottom:.7rem}
+.steps p{color:var(--muted);font-size:.97rem;margin:.5rem 0 0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:44px}
+.panel{background:var(--white);border:1px solid var(--line);border-radius:14px;padding:26px}
+.panel h3{margin-bottom:.8rem}
+.panel ul{margin:0;padding-left:1.15em;color:var(--muted)}
+.panel li{margin-bottom:.45em}
+.draft{font-family:var(--mono);font-size:.86rem;line-height:1.65;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:16px 18px;color:var(--ink);white-space:pre-wrap;margin:0}
+.draft .ph{color:var(--green);font-weight:700}
+.tag{display:inline-block;font-size:.72rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--green);background:var(--mark);padding:3px 8px;border-radius:5px;margin-bottom:.9rem}
+.faq{margin-top:36px;border-top:1px solid var(--line);max-width:46rem}
+details{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;list-style:none;padding:18px 34px 18px 0;font-weight:700;position:relative;font-size:1.04rem}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";position:absolute;right:4px;top:14px;font-size:1.5rem;font-weight:400;color:var(--green)}
+details[open] summary::after{content:"–"}
+details p{color:var(--muted);margin:0 0 18px;max-width:42rem}
+.about{display:grid;grid-template-columns:auto 1fr;gap:28px;align-items:start;margin-top:36px;max-width:46rem}
+.badge{width:72px;height:72px;border-radius:50%;background:var(--green);color:var(--white);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.35rem;letter-spacing:.02em}
+.about p{color:var(--muted)}
+.about p strong{color:var(--ink)}
+.contact{background:var(--green);color:var(--white);text-align:center}
+.contact h2{font-size:clamp(1.9rem,4.4vw,2.9rem)}
+.contact p{color:rgba(255,255,255,.86);max-width:34rem;margin:1.1rem auto 1.9rem;font-size:1.1rem}
+.contact .small{font-size:.92rem;color:rgba(255,255,255,.72);margin:1.3rem auto 0}
+footer{padding:26px 0 40px;font-size:.9rem;color:var(--muted)}
+footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+
+@media (max-width:900px){
+  .hero-grid{grid-template-columns:1fr;gap:36px}
+  .steps{grid-template-columns:1fr 1fr}
+  .two{grid-template-columns:1fr}
+  .facts{grid-template-columns:1fr}
+  .facts div{border-left:0;border-top:1px solid var(--line)}
+  .facts div:first-child{border-top:0}
+}
+@media (max-width:600px){
+  body{font-size:16px}
+  .wrap{padding:0 18px}
+  .nav nav a:not(.navbtn){display:none}
+  .hero{padding:26px 0 84px}
+  section{padding:60px 0}
+  .steps{grid-template-columns:1fr;gap:22px}
+  .about{grid-template-columns:1fr;gap:16px}
+  thead{display:none}
+  table,tbody,tr,td{display:block;width:100%}
+  tr{border-top:1px solid var(--line);padding:12px 18px}
+  tbody tr:first-child{border-top:0}
+  td{border:0;padding:0}
+  td.co{width:100%}
+  td.dt{display:none}
+  td.ro .ci::after{content:" · " attr(data-d)}
+  .card-head{padding:14px 18px 12px;flex-direction:column;gap:2px}
+  .card-foot{padding:12px 18px}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn{transition:none}}
 </style>
 </head>
 <body>
+
+<header>
+  <div class="wrap nav">
+    <a class="brand" href="/">Florian Musil</a>
+    <nav aria-label="Main">
+      <a href="#how">How it works</a>
+      <a href="#get">What you get</a>
+      <a href="#faq">Questions</a>
+      <a href="#about">About</a>
+      <a class="navbtn" href="mailto:florian@musilautomation.com?subject=This%20week%27s%20list">Email me</a>
+    </nav>
+  </div>
+</header>
+
 <main>
+<div class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <h1>Companies hiring in <span class="mark">your niche</span>, on your desk every week.</h1>
+      <p class="sub">A done-for-you list for specialized recruiting firms. You see which companies in your region just posted the roles you place, with a first email drafted for each.</p>
+      <div class="cta">
+        <a class="btn btn-light" href="mailto:florian@musilautomation.com?subject=This%20week%27s%20list&amp;body=Niche%3A%20%0ARegion%3A%20">Ask for this week's list</a>
+        <a class="btn btn-ghost" href="#how">How it works</a>
+      </div>
+      <p class="note">The first list is yours either way. No call needed.</p>
+    </div>
 
-<h1>Late invoices, followed up for you.</h1>
-<p class="sub">Done-for-you payment reminders for HVAC, plumbing, roofing and electrical contractors on QuickBooks or Xero.</p>
-<p><a class="btn" href="mailto:florian@musilautomation.com">Email me</a></p>
-
-<h2>How it works</h2>
-<ol class="steps">
-<li><strong>An invoice goes past due.</strong>A friendly reminder goes out from your own email address.</li>
-<li><strong>Still unpaid?</strong>A firmer follow-up goes out.</li>
-<li><strong>Payment posts in QuickBooks or Xero.</strong>Reminders for that invoice stop automatically.</li>
-<li><strong>Every Monday.</strong>You get a list of who owes what.</li>
-</ol>
-
-<h2>You stay in control</h2>
-<ul class="checks">
-<li>You approve every reminder before it goes live.</li>
-<li>General contractors are only contacted with your approval.</li>
-<li>You decide who gets reminders.</li>
-</ul>
-
-<h2>Founding clients</h2>
-<div class="offer">
-<p>I'm taking on 3 US contractors as founding clients: no setup fee, from $500/month, cancel any month.</p>
+    <div class="card" aria-label="Sample list">
+      <div class="card-head">
+        <strong>Cloud, DevOps and Java roles · Texas</strong>
+        <span>Nov 8 to Nov 22, 2026</span>
+      </div>
+      <table>
+        <thead><tr><th>Company</th><th>Role posted</th><th class="dt">Posted</th></tr></thead>
+        <tbody>
+          <tr><td class="co">SambaNova Systems</td><td class="ro">Principal DevOps Engineer<span class="ci" data-d="Nov 21">Austin</span></td><td class="dt">Nov 21</td></tr>
+          <tr><td class="co">Halcyon</td><td class="ro">Senior Backend Cloud Engineer<span class="ci" data-d="Nov 20">Austin</span></td><td class="dt">Nov 20</td></tr>
+          <tr><td class="co">SentiLink</td><td class="ro">Senior Cloud Security Engineer<span class="ci" data-d="Nov 20">Austin</span></td><td class="dt">Nov 20</td></tr>
+          <tr><td class="co">Texas Windstorm Insurance Assoc.</td><td class="ro">DevOps Engineer<span class="ci" data-d="Nov 18">Austin</span></td><td class="dt">Nov 18</td></tr>
+          <tr><td class="co">Sureify</td><td class="ro">Sr DevOps Engineer<span class="ci" data-d="Nov 17">Austin</span></td><td class="dt">Nov 17</td></tr>
+          <tr><td class="co">Fervo Energy</td><td class="ro">Senior Cloud Engineer<span class="ci" data-d="Nov 11">Houston</span></td><td class="dt">Nov 11</td></tr>
+          <tr><td class="co">Kaleidoscope Innovation</td><td class="ro">Java Developer<span class="ci" data-d="Nov 10">Fort Worth</span></td><td class="dt">Nov 10</td></tr>
+        </tbody>
+      </table>
+      <div class="card-foot">Excerpt from a real list, pulled on Nov 22, 2026. In your list every row links to the original posting.</div>
+    </div>
+  </div>
 </div>
 
-<h2>Who you're working with</h2>
-<p>Florian Musil, independent IT services, Vienna, Austria.<br>
-I build and run the automation myself — you deal with one person.</p>
+<div class="wrap">
+  <div class="facts">
+    <div><strong>Fresh</strong><span>Only roles posted in the last 14 days.</span></div>
+    <div><strong>Checkable</strong><span>Every row links to the original job posting.</span></div>
+    <div><strong>Filtered</strong><span>Staffing firms, IT service providers, schools and government are removed.</span></div>
+  </div>
+</div>
 
-<h2>Contact</h2>
-<p><a href="mailto:florian@musilautomation.com">florian@musilautomation.com</a><br>
-Available 8am–1pm ET</p>
+<section id="how">
+  <div class="wrap">
+    <p class="eyebrow">How it works</p>
+    <h2>From your niche to a list you can <span class="mark">work today</span>.</h2>
+    <ol class="steps">
+      <li><h3>You name niche and region</h3><p>For example: accounting roles in Georgia, or controls engineers in Ohio.</p></li>
+      <li><h3>I pull who is hiring</h3><p>Every week: the companies that posted those roles, with role, date, city and source link.</p></li>
+      <li><h3>You get a first email drafted</h3><p>One short draft per company, written around the role they posted. You edit it in your own words.</p></li>
+      <li><h3>You decide what goes out</h3><p>Nothing is sent to anyone in your name. You stay in control of every contact.</p></li>
+    </ol>
+  </div>
+</section>
 
+<section id="get" class="alt">
+  <div class="wrap">
+    <p class="eyebrow">What you get</p>
+    <h2>A list and a starting line for every company on it.</h2>
+    <p class="lead">Built around the roles you actually place, so your team spends its time on calls and not on job boards.</p>
+    <div class="two">
+      <div class="panel">
+        <span class="tag">The list</span>
+        <h3>One row per hiring company</h3>
+        <ul>
+          <li>Company, website, size and industry</li>
+          <li>The role they posted, with date and city</li>
+          <li>How many matching roles they have open</li>
+          <li>A link to the original posting</li>
+          <li>The hiring manager's name where the posting shows it</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <span class="tag">Example draft</span>
+        <h3>A first email you can edit and send</h3>
+<p class="draft">Hi <span class="ph">[first name]</span>,
+
+saw Fervo Energy posted a Senior Cloud Engineer role in Houston on Nov 11.
+
+<span class="ph">[One sentence on the people you place, with a real example of yours.]</span>
+
+Is the search still open?
+
+<span class="ph">[Your name]</span></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap">
+    <p class="eyebrow">Questions</p>
+    <h2>Straight answers.</h2>
+    <div class="faq">
+      <details>
+        <summary>Where does the data come from?</summary>
+        <p>From public job postings on company career pages and job boards, collected through a licensed data provider. Each row carries its source link, so you can check it in one click.</p>
+      </details>
+      <details>
+        <summary>Do you send emails for me?</summary>
+        <p>No. You get the list and the drafts. What you send, and to whom, is your decision.</p>
+      </details>
+      <details>
+        <summary>What does it cost?</summary>
+        <p>The first list is free. If you want it every week, I quote a fixed price for your niche and region before you commit to anything.</p>
+      </details>
+      <details>
+        <summary>Can you prove it works?</summary>
+        <p>I am new to this market, so there is no wall of client logos here. The list itself is the proof: ask for one in your niche and judge it on the companies you see.</p>
+      </details>
+      <details>
+        <summary>You emailed me. Where did you get my address?</summary>
+        <p>From Apollo.io, a business contact database. If my email was not relevant, reply "no" and I will not write again. Details are in the <a href="/privacy">privacy notice</a>.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section id="about" class="alt">
+  <div class="wrap">
+    <p class="eyebrow">About</p>
+    <h2>One person, start to finish.</h2>
+    <div class="about">
+      <div class="badge" aria-hidden="true">FM</div>
+      <div>
+        <p><strong>Florian Musil, independent IT services, Vienna, Austria.</strong></p>
+        <p>I build and run this myself. You deal with one person who knows your niche settings and answers your emails.</p>
+        <p>I work US mornings: 8am to 1pm Eastern.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="contact" id="contact">
+  <div class="wrap">
+    <h2>Want this week's list for your niche?</h2>
+    <p>Send me your niche and region. You get the list by email, and you decide what happens next.</p>
+    <a class="btn btn-light" href="mailto:florian@musilautomation.com?subject=This%20week%27s%20list&amp;body=Niche%3A%20%0ARegion%3A%20">florian@musilautomation.com</a>
+    <p class="small">Already got an email from me? Just reply to it.</p>
+  </div>
+</section>
 </main>
+
 <footer>
-<a href="/privacy">Privacy notice &amp; legal notice</a>
+  <div class="wrap">
+    <span>© 2026 Florian Musil, IT services, Vienna, Austria</span>
+    <a href="/privacy">Privacy notice &amp; legal notice</a>
+  </div>
 </footer>
+
 </body>
 </html>
