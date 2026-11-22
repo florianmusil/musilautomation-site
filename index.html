@@ -98,7 +98,7 @@ summary::after{content:"+";position:absolute;right:4px;top:14px;font-size:1.5rem
 details[open] summary::after{content:"–"}
 details p{color:var(--muted);margin:0 0 18px;max-width:42rem}
 .about{display:grid;grid-template-columns:auto 1fr;gap:28px;align-items:start;margin-top:36px;max-width:46rem}
-.badge{width:72px;height:72px;border-radius:50%;background:var(--green);color:var(--white);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.35rem;letter-spacing:.02em}
+.badge{width:104px;height:104px;border-radius:50%;object-fit:cover;display:block;background:var(--mark);box-shadow:0 0 0 4px var(--white),0 0 0 5px var(--line)}
 .about p{color:var(--muted)}
 .about p strong{color:var(--ink)}
 .contact{background:var(--green);color:var(--white);text-align:center}
@@ -277,7 +277,7 @@ Is the search still open?
     <p class="eyebrow">About</p>
     <h2>One person, start to finish.</h2>
     <div class="about">
-      <div class="badge" aria-hidden="true">FM</div>
+      <img class="badge" src="/florian.jpg" width="104" height="104" alt="Florian Musil" loading="lazy">
       <div>
         <p><strong>Florian Musil, independent IT services, Vienna, Austria.</strong></p>
         <p>I build and run this myself. You deal with one person who knows your niche settings and answers your emails.</p>
