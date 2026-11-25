@@ -1,2 +1,2 @@
 # musilautomation-site
-Legal pages for musilautomation.com
+Source of musilautomation.com (static HTML, served by GitHub Pages).
