@@ -1,0 +1,1323 @@
+{
+  "name": "Lead → CRM (Idempotent + Retry)",
+  "nodes": [
+    {
+      "id": "e6e467e3-b97d-4f8a-97e6-197d480c2652",
+      "name": "POST Lead Intake",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        220
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "e04-lead",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "555e8a36-38e8-45e2-8804-8a45608d408e",
+      "name": "Validate & Build Idempotency Key",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        220
+      ],
+      "parameters": {
+        "jsCode": "const input = $input.first()?.json || {};\nconst body = input.body && typeof input.body === 'object' ? input.body : input;\nconst rawEmail = String(body.email || '').trim().toLowerCase();\nconst emailRegex = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;\nconst isValid = emailRegex.test(rawEmail);\nconst name = String(body.name || 'Unknown').trim();\nconst company = String(body.company || '').trim();\nconst source = String(body.source || 'website_form').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '_');\nconst now = new Date();\nconst isoNow = now.toISOString();\nconst dayKey = isoNow.slice(0, 10);\nconst explicitKey = String(body.event_id || input.headers?.['idempotency-key'] || '').trim();\nconst idempotencyKey = explicitKey\n  ? explicitKey.replace(/[^a-zA-Z0-9._:@-]/g, '_')\n  : 'lead_' + rawEmail.replace(/[^a-z0-9]/g, '_') + '_' + source + '_' + dayKey;\nconst followupNextAt = new Date(now.getTime() + 48 * 60 * 60 * 1000).toISOString();\n\nreturn [{\n  json: {\n    is_valid: isValid,\n    validation_error: isValid ? '' : 'Missing or invalid email address',\n    idempotency_key: idempotencyKey,\n    email: rawEmail,\n    name,\n    company,\n    source,\n    followup_next_at: followupNextAt,\n    now_iso: isoNow\n  }\n}];"
+      }
+    },
+    {
+      "id": "c2d7b405-0483-4980-bbe3-c5d12e098f05",
+      "name": "Is Payload Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        500,
+        220
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.is_valid }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "2c36cd48-ea7c-4518-9034-343875de8326",
+      "name": "Lookup Idempotency Key",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        820,
+        120
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_TABLE_ID_e04_leads",
+          "cachedResultName": "e04_leads"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "idempotency_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.idempotency_key }}"
+            }
+          ]
+        },
+        "limit": 1
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "ac469361-bd27-4a28-93ce-4136d4e0b870",
+      "name": "Already Processed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1060,
+        120
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.idempotency_key || \"\" }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "18198935-1b80-4c03-ba2a-2d5fa0494d6d",
+      "name": "Log Duplicate Blocked",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1380,
+        -40
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_TABLE_ID_e04_events",
+          "cachedResultName": "e04_events"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "event_time": "={{ new Date().toISOString() }}",
+            "idempotency_key": "={{ $(\"Validate & Build Idempotency Key\").item.json.idempotency_key }}",
+            "email": "={{ $(\"Validate & Build Idempotency Key\").item.json.email }}",
+            "event_type": "duplicate_blocked",
+            "details": "={{ \"Blocked repeat submission; existing status=\" + ($(\"Lookup Idempotency Key\").item.json.status || \"unknown\") }}"
+          },
+          "schema": [
+            {
+              "id": "event_time",
+              "displayName": "event_time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "idempotency_key",
+              "displayName": "idempotency_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "event_type",
+              "displayName": "event_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "details",
+              "displayName": "details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "2642068d-8834-4c3f-a6db-19312386114d",
+      "name": "Respond 200 Duplicate",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1620,
+        -40
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { status: \"duplicate_blocked\", reason: \"idempotency_key_already_processed\", email: $(\"Validate & Build Idempotency Key\").item.json.email, idempotency_key: $(\"Validate & Build Idempotency Key\").item.json.idempotency_key, existing_crm_id: $(\"Lookup Idempotency Key\").item.json.crm_id || \"\", existing_status: $(\"Lookup Idempotency Key\").item.json.status || \"\" } }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "f8b2428a-bb88-4e98-b5c4-dc2723881e35",
+      "name": "Read CRM Outage Flag",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1380,
+        240
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_TABLE_ID_e04_demo_config",
+          "cachedResultName": "e04_demo_config"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "config_key",
+              "condition": "eq",
+              "keyValue": "crm_simulate_failure"
+            }
+          ]
+        },
+        "limit": 1
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "f2f5c945-da74-4cc2-afd3-42fe242334f4",
+      "name": "Sync Mock CRM API",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1620,
+        240
+      ],
+      "parameters": {
+        "jsCode": "const cfg = $input.first()?.json || {};\nconst simulateDown = String(cfg.config_value || 'false').toLowerCase() === 'true';\nconst lead = $('Validate & Build Idempotency Key').first().json;\n\nif (simulateDown) {\n  throw new Error('503 CRM_UNAVAILABLE: Simulated CRM API outage');\n}\n\nconst crmId = 'CRM-' + Math.random().toString(36).slice(2, 8).toUpperCase();\nreturn [{\n  json: {\n    ...lead,\n    crm_id: crmId,\n    sync_status: 'synced'\n  }\n}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "5dd27561-c94a-4553-861b-635d67765d52",
+      "name": "Enqueue Retry Job",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1940,
+        400
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_TABLE_ID_e04_retry_queue",
+          "cachedResultName": "e04_retry_queue"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "idempotency_key": "={{ $(\"Validate & Build Idempotency Key\").item.json.idempotency_key }}",
+            "email": "={{ $(\"Validate & Build Idempotency Key\").item.json.email }}",
+            "name": "={{ $(\"Validate & Build Idempotency Key\").item.json.name }}",
+            "company": "={{ $(\"Validate & Build Idempotency Key\").item.json.company }}",
+            "source": "={{ $(\"Validate & Build Idempotency Key\").item.json.source }}",
+            "error_message": "={{ $json.error || \"CRM sync failed\" }}",
+            "attempts": 1,
+            "max_attempts": 3,
+            "status": "pending",
+            "last_attempt_at": "={{ new Date().toISOString() }}",
+            "created_at": "={{ $(\"Validate & Build Idempotency Key\").item.json.now_iso }}"
+          },
+          "schema": [
+            {
+              "id": "idempotency_key",
+              "displayName": "idempotency_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "company",
+              "displayName": "company",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "error_message",
+              "displayName": "error_message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "attempts",
+              "displayName": "attempts",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "max_attempts",
+              "displayName": "max_attempts",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "last_attempt_at",
+              "displayName": "last_attempt_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "4fe277e7-b988-4854-bd01-4615422b192c",
+      "name": "Save Lead as Queued",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2180,
+        400
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_TABLE_ID_e04_leads",
+          "cachedResultName": "e04_leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "idempotency_key": "={{ $(\"Validate & Build Idempotency Key\").item.json.idempotency_key }}",
+            "email": "={{ $(\"Validate & Build Idempotency Key\").item.json.email }}",
+            "name": "={{ $(\"Validate & Build Idempotency Key\").item.json.name }}",
+            "company": "={{ $(\"Validate & Build Idempotency Key\").item.json.company }}",
+            "source": "={{ $(\"Validate & Build Idempotency Key\").item.json.source }}",
+            "status": "queued_for_retry",
+            "followup_step": 0,
+            "followup_status": "paused_pending_crm",
+            "followup_next_at": "",
+            "crm_id": "",
+            "last_error": "503 CRM_UNAVAILABLE: Simulated CRM API outage",
+            "retry_count": 1,
+            "created_at": "={{ $(\"Validate & Build Idempotency Key\").item.json.now_iso }}",
+            "updated_at": "={{ new Date().toISOString() }}"
+          },
+          "schema": [
+            {
+              "id": "idempotency_key",
+              "displayName": "idempotency_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "company",
+              "displayName": "company",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "followup_step",
+              "displayName": "followup_step",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "followup_status",
+              "displayName": "followup_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "followup_next_at",
+              "displayName": "followup_next_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "crm_id",
+              "displayName": "crm_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "last_error",
+              "displayName": "last_error",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "retry_count",
+              "displayName": "retry_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "587b057d-ab56-4b22-889f-efbbd32fa96b",
+      "name": "Log Outage & Alert",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2420,
+        400
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_TABLE_ID_e04_events",
+          "cachedResultName": "e04_events"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "event_time": "={{ new Date().toISOString() }}",
+            "idempotency_key": "={{ $(\"Validate & Build Idempotency Key\").item.json.idempotency_key }}",
+            "email": "={{ $(\"Validate & Build Idempotency Key\").item.json.email }}",
+            "event_type": "crm_failed_queued",
+            "details": "ALERT: CRM returned 503. Full payload safely queued in e04_retry_queue (attempt 1/3). Zero leads lost."
+          },
+          "schema": [
+            {
+              "id": "event_time",
+              "displayName": "event_time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "idempotency_key",
+              "displayName": "idempotency_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "event_type",
+              "displayName": "event_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "details",
+              "displayName": "details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "d19bd32a-966a-4a8d-ab5e-7975691ae8a9",
+      "name": "Respond 202 Queued",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2660,
+        400
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { status: \"queued_for_retry\", crm_error: \"503 CRM_UNAVAILABLE\", email: $(\"Validate & Build Idempotency Key\").item.json.email, idempotency_key: $(\"Validate & Build Idempotency Key\").item.json.idempotency_key, alert_logged: true, zero_loss: true } }}",
+        "options": {
+          "responseCode": 202
+        }
+      }
+    },
+    {
+      "id": "d7edab02-f7d2-40a8-a848-135cbb79bec1",
+      "name": "Log Validation Error",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        820,
+        480
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_TABLE_ID_e04_events",
+          "cachedResultName": "e04_events"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "event_time": "={{ $json.now_iso }}",
+            "idempotency_key": "={{ $json.idempotency_key }}",
+            "email": "={{ $json.email || \"invalid\" }}",
+            "event_type": "validation_failed",
+            "details": "={{ $json.validation_error }}"
+          },
+          "schema": [
+            {
+              "id": "event_time",
+              "displayName": "event_time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "idempotency_key",
+              "displayName": "idempotency_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "event_type",
+              "displayName": "event_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "details",
+              "displayName": "details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "520d89ab-c023-4c09-9979-caf11b74c927",
+      "name": "Respond 400 Invalid",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1060,
+        480
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { status: \"validation_failed\", error: $(\"Validate & Build Idempotency Key\").item.json.validation_error } }}",
+        "options": {
+          "responseCode": 400
+        }
+      }
+    },
+    {
+      "id": "30cfb7e8-3040-4b8f-aea0-310a35e6a531",
+      "name": "Save Active Lead",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1940,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_TABLE_ID_e04_leads",
+          "cachedResultName": "e04_leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "idempotency_key": "={{ $json.idempotency_key }}",
+            "email": "={{ $json.email }}",
+            "name": "={{ $json.name }}",
+            "company": "={{ $json.company }}",
+            "source": "={{ $json.source }}",
+            "status": "active",
+            "followup_step": 1,
+            "followup_status": "active",
+            "followup_next_at": "={{ $json.followup_next_at }}",
+            "crm_id": "={{ $json.crm_id }}",
+            "last_error": "",
+            "retry_count": 0,
+            "created_at": "={{ $json.now_iso }}",
+            "updated_at": "={{ $json.now_iso }}"
+          },
+          "schema": [
+            {
+              "id": "idempotency_key",
+              "displayName": "idempotency_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "company",
+              "displayName": "company",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "followup_step",
+              "displayName": "followup_step",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "followup_status",
+              "displayName": "followup_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "followup_next_at",
+              "displayName": "followup_next_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "crm_id",
+              "displayName": "crm_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "last_error",
+              "displayName": "last_error",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "retry_count",
+              "displayName": "retry_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "311ba563-3a70-41c6-bb23-0fdacdd08003",
+      "name": "Log CRM Synced",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2180,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_TABLE_ID_e04_events",
+          "cachedResultName": "e04_events"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "event_time": "={{ new Date().toISOString() }}",
+            "idempotency_key": "={{ $(\"Sync Mock CRM API\").item.json.idempotency_key }}",
+            "email": "={{ $(\"Sync Mock CRM API\").item.json.email }}",
+            "event_type": "crm_synced",
+            "details": "={{ \"Synced to CRM as \" + $(\"Sync Mock CRM API\").item.json.crm_id + \"; follow-up step 1 active\" }}"
+          },
+          "schema": [
+            {
+              "id": "event_time",
+              "displayName": "event_time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "idempotency_key",
+              "displayName": "idempotency_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "event_type",
+              "displayName": "event_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "details",
+              "displayName": "details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "93d46968-5435-4192-a802-bd1101c3da2e",
+      "name": "Respond 201 Created",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2420,
+        100
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { status: \"created\", email: $(\"Sync Mock CRM API\").item.json.email, idempotency_key: $(\"Sync Mock CRM API\").item.json.idempotency_key, crm_id: $(\"Sync Mock CRM API\").item.json.crm_id, followup_status: \"active\", followup_next_at: $(\"Sync Mock CRM API\").item.json.followup_next_at } }}",
+        "options": {
+          "responseCode": 201
+        }
+      }
+    },
+    {
+      "id": "029835bd-a8e2-4317-b539-e0671a427930",
+      "name": "Sticky Note f8951f1e",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -480
+      ],
+      "parameters": {
+        "content": "## Lead → CRM (Idempotent + Retry)\nProduction-hardened intake flow — handles duplicates, invalid payloads, and CRM outages with **zero lost leads**.\n\n- **Endpoint:** `POST /webhook/e04-lead`\n- **Swap-in:** Replace `Sync Mock CRM API` with HubSpot / Pipedrive / GoHighLevel (keep `continueErrorOutput`).\n- **Storage:** Built-in n8n Data Tables (`e04_leads`, `e04_retry_queue`, `e04_events`).",
+        "color": 7,
+        "width": 760,
+        "height": 220
+      }
+    },
+    {
+      "id": "857b59fa-a5b3-4c5e-bd59-eb177e09c324",
+      "name": "Sticky Note b5c94644",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        840,
+        -480
+      ],
+      "parameters": {
+        "content": "### Happy Path · CRM Online\nStores lead as `active`, starts follow-up (`step=1`), logs `crm_synced`, returns **HTTP 201**.\n\nRepeat submissions with the same idempotency key stop early at **HTTP 200 `duplicate_blocked`**.",
+        "color": 4,
+        "width": 600,
+        "height": 220
+      }
+    },
+    {
+      "id": "43d107b3-bd18-4c3b-b7fc-e22783ec66ad",
+      "name": "Sticky Note c327f934",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1520,
+        -480
+      ],
+      "parameters": {
+        "content": "### Failover Path · CRM 503 Outage (Zero Data Loss)\nQueues full payload in `e04_retry_queue` (`pending`, max 3 attempts), saves lead as `queued_for_retry`, logs alert event, returns **HTTP 202**.\n\nIn production, swap `Log Outage & Alert` for Slack / Telegram / Email.",
+        "color": 3,
+        "width": 720,
+        "height": 220
+      }
+    }
+  ],
+  "connections": {
+    "POST Lead Intake": {
+      "main": [
+        [
+          {
+            "node": "Validate & Build Idempotency Key",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate & Build Idempotency Key": {
+      "main": [
+        [
+          {
+            "node": "Is Payload Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Payload Valid?": {
+      "main": [
+        [
+          {
+            "node": "Lookup Idempotency Key",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Validation Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lookup Idempotency Key": {
+      "main": [
+        [
+          {
+            "node": "Already Processed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Already Processed?": {
+      "main": [
+        [
+          {
+            "node": "Log Duplicate Blocked",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read CRM Outage Flag",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Duplicate Blocked": {
+      "main": [
+        [
+          {
+            "node": "Respond 200 Duplicate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read CRM Outage Flag": {
+      "main": [
+        [
+          {
+            "node": "Sync Mock CRM API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sync Mock CRM API": {
+      "main": [
+        [
+          {
+            "node": "Save Active Lead",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Enqueue Retry Job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enqueue Retry Job": {
+      "main": [
+        [
+          {
+            "node": "Save Lead as Queued",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Lead as Queued": {
+      "main": [
+        [
+          {
+            "node": "Log Outage & Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Outage & Alert": {
+      "main": [
+        [
+          {
+            "node": "Respond 202 Queued",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Validation Error": {
+      "main": [
+        [
+          {
+            "node": "Respond 400 Invalid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Active Lead": {
+      "main": [
+        [
+          {
+            "node": "Log CRM Synced",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log CRM Synced": {
+      "main": [
+        [
+          {
+            "node": "Respond 201 Created",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all"
+  },
+  "pinData": {},
+  "tags": [],
+  "nodeGroups": [
+    {
+      "id": "db84b3b4-ef32-435a-b248-462646cd72f5",
+      "name": "Sync CRM API",
+      "nodeNames": [
+        "Read CRM Outage Flag",
+        "Sync Mock CRM API"
+      ],
+      "description": "Reads simulated outage flag and attempts CRM sync with error output isolation."
+    },
+    {
+      "id": "ab2065ac-4ed0-41ff-91e9-f75a40669a49",
+      "name": "Persist active lead",
+      "nodeNames": [
+        "Save Active Lead",
+        "Log CRM Synced",
+        "Respond 201 Created"
+      ],
+      "description": "Stores active lead with follow-up schedule, logs sync event, returns HTTP 201."
+    },
+    {
+      "id": "270a5270-c97a-4d4d-84df-450bf3209df5",
+      "name": "Queue failed lead",
+      "nodeNames": [
+        "Enqueue Retry Job",
+        "Save Lead as Queued",
+        "Log Outage & Alert",
+        "Respond 202 Queued"
+      ],
+      "description": "Saves failed payload to retry queue, marks lead queued, logs alert, returns HTTP 202."
+    },
+    {
+      "id": "c9654fdc-d6ef-4ea6-8fc8-9b927e4e4b1b",
+      "name": "Validate incoming lead",
+      "nodeNames": [
+        "Validate & Build Idempotency Key",
+        "Is Payload Valid?"
+      ],
+      "description": "Normalizes fields, builds idempotency key, checks valid email format."
+    },
+    {
+      "id": "d8896417-ce4b-4015-9446-0fc57f345b67",
+      "name": "Reject invalid lead",
+      "nodeNames": [
+        "Log Validation Error",
+        "Respond 400 Invalid"
+      ],
+      "description": "Logs invalid payload event and returns HTTP 400 error response."
+    },
+    {
+      "id": "af72039e-2a77-41d8-926f-6dcc9b9bbe54",
+      "name": "Check duplicate lead",
+      "nodeNames": [
+        "Lookup Idempotency Key",
+        "Already Processed?"
+      ],
+      "description": "Looks up idempotency key in e04_leads and routes duplicate submits."
+    },
+    {
+      "id": "33bf90b2-aea2-4525-949b-b4d93112636f",
+      "name": "Block duplicate submission",
+      "nodeNames": [
+        "Log Duplicate Blocked",
+        "Respond 200 Duplicate"
+      ],
+      "description": "Logs duplicate submission blocked event and returns HTTP 200."
+    }
+  ]
+}

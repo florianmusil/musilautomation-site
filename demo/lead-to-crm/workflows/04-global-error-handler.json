@@ -1,0 +1,153 @@
+{
+  "name": "Global Error Handler",
+  "nodes": [
+    {
+      "id": "0cc277b8-36af-4e09-b488-5cad023e4b4a",
+      "name": "On Workflow Failure",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        120
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "843ee75a-1b58-4bfa-a412-f7a7a41f219a",
+      "name": "Format Error Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        120
+      ],
+      "parameters": {
+        "jsCode": "const item = $input.first()?.json || {};\nconst exec = item.execution || {};\nconst wf = item.workflow || {};\nconst msg = exec.error?.message || 'Unknown unhandled error';\nconst summary = JSON.stringify({\n  workflow_id: wf.id || 'unknown',\n  workflow_name: wf.name || 'unknown',\n  execution_id: String(exec.id || 'unknown'),\n  last_node: exec.lastNodeExecuted || 'unknown',\n  mode: exec.mode || 'unknown',\n  error_message: msg,\n  execution_url: exec.url || ''\n});\nreturn [{\n  json: {\n    event_time: new Date().toISOString(),\n    idempotency_key: 'exec-' + String(exec.id || 'unknown'),\n    email: 'system@error-handler',\n    event_type: 'workflow_error_handler',\n    details: summary\n  }\n}];"
+      }
+    },
+    {
+      "id": "ba8b2a8d-829a-494b-9b50-cfe42301dc9d",
+      "name": "Log Error to e04_events",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        520,
+        120
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_TABLE_ID_e04_events",
+          "cachedResultName": "e04_events"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "event_time": "={{ $json.event_time }}",
+            "idempotency_key": "={{ $json.idempotency_key }}",
+            "email": "={{ $json.email }}",
+            "event_type": "={{ $json.event_type }}",
+            "details": "={{ $json.details }}"
+          },
+          "schema": [
+            {
+              "id": "event_time",
+              "displayName": "event_time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "idempotency_key",
+              "displayName": "idempotency_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "event_type",
+              "displayName": "event_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "details",
+              "displayName": "details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "fddeea28-4969-48e4-a959-341b8c72b177",
+      "name": "Sticky Note 7fd757fe",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -220
+      ],
+      "parameters": {
+        "content": "## Global Error Handler (Shared Safety Net)\nLinked via **Settings → Error Workflow** on all E04 workflows. Catches unhandled production failures and writes structured diagnostics to `e04_events`.\n\n**Client handover:** attach Slack / Telegram / Email after `Format Error Payload`.",
+        "color": 3,
+        "width": 680,
+        "height": 190
+      }
+    }
+  ],
+  "connections": {
+    "On Workflow Failure": {
+      "main": [
+        [
+          {
+            "node": "Format Error Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Error Payload": {
+      "main": [
+        [
+          {
+            "node": "Log Error to e04_events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all"
+  },
+  "pinData": {},
+  "tags": []
+}

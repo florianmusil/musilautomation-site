@@ -1,0 +1,431 @@
+{
+  "name": "Reply Handler (Follow-up Stop)",
+  "nodes": [
+    {
+      "id": "d4eef2c2-cd4b-42ab-9f80-37cdbcca4334",
+      "name": "POST Lead Reply",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        180
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "e04-reply",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "53c79587-f135-49cf-bce7-5b27f0379e88",
+      "name": "Normalize Reply Event",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        180
+      ],
+      "parameters": {
+        "jsCode": "const input = $input.first()?.json || {};\nconst body = input.body && typeof input.body === 'object' ? input.body : input;\nconst email = String(body.email || '').trim().toLowerCase();\nconst message = String(body.message || 'Lead replied').trim();\nconst nowIso = new Date().toISOString();\nreturn [{\n  json: {\n    email,\n    message,\n    now_iso: nowIso,\n    has_email: email.length > 0 && email.includes('@')\n  }\n}];"
+      }
+    },
+    {
+      "id": "ca52b14d-0345-4691-8967-40ec0ba0f180",
+      "name": "Find Lead by Email",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        500,
+        180
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_TABLE_ID_e04_leads",
+          "cachedResultName": "e04_leads"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "email",
+              "condition": "eq",
+              "keyValue": "={{ $json.email }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "c1a7ddaa-eeb9-4662-aac5-583d47fc19e7",
+      "name": "Evaluate Active Follow-ups",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        740,
+        180
+      ],
+      "parameters": {
+        "jsCode": "const rows = $input.all().map(i => i.json).filter(r => r && r.idempotency_key);\nconst reply = $('Normalize Reply Event').first().json;\nconst activeRows = rows.filter(r => r.followup_status !== 'stopped');\n\nif (rows.length === 0) {\n  return [{\n    json: {\n      should_stop: false,\n      result_status: 'lead_not_found',\n      email: reply.email,\n      message: reply.message,\n      now_iso: reply.now_iso,\n      target_key: '',\n      previous_status: ''\n    }\n  }];\n}\n\nif (activeRows.length === 0) {\n  return [{\n    json: {\n      should_stop: false,\n      result_status: 'already_stopped',\n      email: reply.email,\n      message: reply.message,\n      now_iso: reply.now_iso,\n      target_key: rows[0].idempotency_key,\n      previous_status: rows[0].status || 'replied'\n    }\n  }];\n}\n\nreturn activeRows.map(r => ({\n  json: {\n    should_stop: true,\n    result_status: 'followup_stopped',\n    email: reply.email,\n    message: reply.message,\n    now_iso: reply.now_iso,\n    target_key: r.idempotency_key,\n    previous_status: r.status || 'active'\n  }\n}));"
+      }
+    },
+    {
+      "id": "c2e66d4e-5a24-47e2-8176-ed0ccea40ac2",
+      "name": "Has Active Follow-up?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        980,
+        180
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.should_stop }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "cdc41b88-649f-4769-8af5-0df4130ac30b",
+      "name": "Mark Lead Replied & Stop",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1300,
+        60
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_TABLE_ID_e04_leads",
+          "cachedResultName": "e04_leads"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "idempotency_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.target_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "replied",
+            "followup_status": "stopped",
+            "followup_next_at": "",
+            "updated_at": "={{ $json.now_iso }}"
+          },
+          "schema": [
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "followup_status",
+              "displayName": "followup_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "followup_next_at",
+              "displayName": "followup_next_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "acceeb02-4afe-4321-ba55-17984af089d1",
+      "name": "Log Follow-up Stopped",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1540,
+        60
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_TABLE_ID_e04_events",
+          "cachedResultName": "e04_events"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "event_time": "={{ $(\"Evaluate Active Follow-ups\").item.json.now_iso }}",
+            "idempotency_key": "={{ $(\"Evaluate Active Follow-ups\").item.json.target_key }}",
+            "email": "={{ $(\"Evaluate Active Follow-ups\").item.json.email }}",
+            "event_type": "followup_stopped",
+            "details": "={{ \"Reply received (\" + $(\"Evaluate Active Follow-ups\").item.json.message + \") -> follow-up stopped (was \" + $(\"Evaluate Active Follow-ups\").item.json.previous_status + \")\" }}"
+          },
+          "schema": [
+            {
+              "id": "event_time",
+              "displayName": "event_time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "idempotency_key",
+              "displayName": "idempotency_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "event_type",
+              "displayName": "event_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "details",
+              "displayName": "details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "04af69b7-b7bb-4fb4-97d3-ddc737f6d35b",
+      "name": "Respond 200 Stopped",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1780,
+        60
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { status: \"followup_stopped\", email: $(\"Normalize Reply Event\").item.json.email, stopped_count: $(\"Evaluate Active Follow-ups\").all().length } }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "a76c5add-0549-4f91-9b26-e45edad5fc5d",
+      "name": "Respond 200 No-Op",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1300,
+        340
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { status: $json.result_status, email: $json.email } }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "0853eb2f-79f3-43b5-88af-bee5abad1702",
+      "name": "Sticky Note 02c2313e",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -190
+      ],
+      "parameters": {
+        "content": "## Reply Handler (Idempotent Follow-up Stop)\nTriggered when a lead replies or books a call — immediately stops active follow-ups (`status=replied`, `followup_status=stopped`).\n\n- **Endpoint:** `POST /webhook/e04-reply` · **Safe to replay:** repeat calls return `200 already_stopped`.",
+        "color": 5,
+        "width": 920,
+        "height": 170
+      }
+    }
+  ],
+  "connections": {
+    "POST Lead Reply": {
+      "main": [
+        [
+          {
+            "node": "Normalize Reply Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Reply Event": {
+      "main": [
+        [
+          {
+            "node": "Find Lead by Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Lead by Email": {
+      "main": [
+        [
+          {
+            "node": "Evaluate Active Follow-ups",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate Active Follow-ups": {
+      "main": [
+        [
+          {
+            "node": "Has Active Follow-up?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Active Follow-up?": {
+      "main": [
+        [
+          {
+            "node": "Mark Lead Replied & Stop",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 200 No-Op",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Lead Replied & Stop": {
+      "main": [
+        [
+          {
+            "node": "Log Follow-up Stopped",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Follow-up Stopped": {
+      "main": [
+        [
+          {
+            "node": "Respond 200 Stopped",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all"
+  },
+  "pinData": {},
+  "tags": [],
+  "nodeGroups": [
+    {
+      "id": "9feb3941-0e66-4ed6-af8a-b1b0ab44a1c9",
+      "name": "Stop follow-up sequence",
+      "nodeNames": [
+        "Mark Lead Replied & Stop",
+        "Log Follow-up Stopped",
+        "Respond 200 Stopped"
+      ],
+      "description": "Marks lead replied, stops scheduled follow-up, logs audit event, returns HTTP 200."
+    },
+    {
+      "id": "bcf58d1e-08b3-4508-b0e7-f42d6bf39193",
+      "name": "Check active follow-ups",
+      "nodeNames": [
+        "Normalize Reply Event",
+        "Find Lead by Email",
+        "Evaluate Active Follow-ups",
+        "Has Active Follow-up?"
+      ],
+      "description": "Normalizes reply, queries e04_leads by email, checks active follow-ups."
+    }
+  ]
+}

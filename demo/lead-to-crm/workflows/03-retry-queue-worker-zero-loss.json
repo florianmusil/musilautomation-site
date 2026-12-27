@@ -1,0 +1,594 @@
+{
+  "name": "Retry Queue Worker (Zero Loss)",
+  "nodes": [
+    {
+      "id": "116cdac9-6b8d-4ff1-9a08-8d742c701959",
+      "name": "POST Run Retry Worker",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        180
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "e04-retry",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "1e76f17a-ad45-4847-b944-c922eea694a2",
+      "name": "Read CRM Outage Flag",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        260,
+        180
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_TABLE_ID_e04_demo_config",
+          "cachedResultName": "e04_demo_config"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "config_key",
+              "condition": "eq",
+              "keyValue": "crm_simulate_failure"
+            }
+          ]
+        },
+        "limit": 1
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "af4ba4dc-5916-4807-bd22-a05a60ac636a",
+      "name": "Fetch Pending Retry Jobs",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        500,
+        180
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_TABLE_ID_e04_retry_queue",
+          "cachedResultName": "e04_retry_queue"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "status",
+              "condition": "eq",
+              "keyValue": "pending"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "0b7fb074-a20b-42ef-8c08-e10b358432d3",
+      "name": "Evaluate CRM & Retry Budget",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        740,
+        180
+      ],
+      "parameters": {
+        "jsCode": "const cfg = $('Read CRM Outage Flag').first()?.json || {};\nconst crmDown = String(cfg.config_value || 'false').toLowerCase() === 'true';\nconst pending = $input.all().map(i => i.json).filter(r => r && r.idempotency_key);\nconst nowIso = new Date().toISOString();\nconst followupNextAt = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();\n\nif (pending.length === 0) {\n  return [{\n    json: {\n      mode: 'empty',\n      now_iso: nowIso,\n      idempotency_key: '',\n      email: '',\n      next_attempts: 0,\n      new_queue_status: '',\n      new_lead_status: '',\n      new_followup_status: '',\n      new_followup_step: 0,\n      crm_id: '',\n      event_type: '',\n      details: ''\n    }\n  }];\n}\n\nreturn pending.map(job => {\n  const attempts = Number(job.attempts || 1);\n  const maxAttempts = Number(job.max_attempts || 3);\n  if (!crmDown) {\n    const crmId = 'CRM-RETRY-' + Math.random().toString(36).slice(2, 7).toUpperCase();\n    return {\n      json: {\n        mode: 'resolved',\n        now_iso: nowIso,\n        followup_next_at: followupNextAt,\n        idempotency_key: job.idempotency_key,\n        email: job.email,\n        next_attempts: attempts,\n        new_queue_status: 'resolved',\n        new_lead_status: 'active',\n        new_followup_status: 'active',\n        new_followup_step: 1,\n        crm_id: crmId,\n        last_error: '',\n        event_type: 'retry_succeeded',\n        details: 'Recovered from retry queue on attempt ' + attempts + '; synced to CRM as ' + crmId + '; follow-up step 1 active'\n      }\n    };\n  }\n  const nextAttempts = attempts + 1;\n  const isDead = nextAttempts >= maxAttempts;\n  return {\n    json: {\n      mode: isDead ? 'dead_letter' : 'requeued',\n      now_iso: nowIso,\n      followup_next_at: '',\n      idempotency_key: job.idempotency_key,\n      email: job.email,\n      next_attempts: nextAttempts,\n      new_queue_status: isDead ? 'dead_letter' : 'pending',\n      new_lead_status: isDead ? 'dead_letter' : 'queued_for_retry',\n      new_followup_status: 'paused_pending_crm',\n      new_followup_step: 0,\n      crm_id: '',\n      last_error: '503 CRM_UNAVAILABLE (retry ' + nextAttempts + '/' + maxAttempts + ')',\n      event_type: isDead ? 'retry_dead_letter' : 'retry_requeued',\n      details: isDead\n        ? 'ALERT: Max retries (' + maxAttempts + ') reached. Moved to dead_letter for manual review.'\n        : 'CRM still returning 503. Attempt ' + nextAttempts + '/' + maxAttempts + ' scheduled.'\n    }\n  };\n});"
+      }
+    },
+    {
+      "id": "fb9717e7-f630-4bf5-b3c3-b4880a8cfe26",
+      "name": "Any Pending Jobs?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        980,
+        180
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.mode }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              },
+              "rightValue": "empty"
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "213dfaf2-7457-4ae8-a9bb-fee2d75006c1",
+      "name": "Update Retry Queue Row",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1300,
+        60
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_TABLE_ID_e04_retry_queue",
+          "cachedResultName": "e04_retry_queue"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "idempotency_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.idempotency_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "={{ $json.new_queue_status }}",
+            "attempts": "={{ $json.next_attempts }}",
+            "last_attempt_at": "={{ $json.now_iso }}"
+          },
+          "schema": [
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "attempts",
+              "displayName": "attempts",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "last_attempt_at",
+              "displayName": "last_attempt_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "ccde43f7-8ccf-45a8-9b09-cbb0b78d5fdb",
+      "name": "Update Lead Record",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1540,
+        60
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_TABLE_ID_e04_leads",
+          "cachedResultName": "e04_leads"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "idempotency_key",
+              "condition": "eq",
+              "keyValue": "={{ $(\"Evaluate CRM & Retry Budget\").item.json.idempotency_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "={{ $(\"Evaluate CRM & Retry Budget\").item.json.new_lead_status }}",
+            "followup_status": "={{ $(\"Evaluate CRM & Retry Budget\").item.json.new_followup_status }}",
+            "followup_next_at": "={{ $(\"Evaluate CRM & Retry Budget\").item.json.followup_next_at }}",
+            "crm_id": "={{ $(\"Evaluate CRM & Retry Budget\").item.json.crm_id }}",
+            "last_error": "={{ $(\"Evaluate CRM & Retry Budget\").item.json.last_error }}",
+            "retry_count": "={{ $(\"Evaluate CRM & Retry Budget\").item.json.next_attempts }}",
+            "updated_at": "={{ $(\"Evaluate CRM & Retry Budget\").item.json.now_iso }}",
+            "followup_step": "={{ $(\"Evaluate CRM & Retry Budget\").item.json.new_followup_step }}"
+          },
+          "schema": [
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "status",
+              "id": "status",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "followup_step",
+              "id": "followup_step",
+              "required": false,
+              "type": "number"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "followup_status",
+              "id": "followup_status",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "followup_next_at",
+              "id": "followup_next_at",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "crm_id",
+              "id": "crm_id",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "last_error",
+              "id": "last_error",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "retry_count",
+              "id": "retry_count",
+              "required": false,
+              "type": "number"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "updated_at",
+              "id": "updated_at",
+              "required": false,
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "bf56c5fa-31ed-407c-a1b6-67593fe6def4",
+      "name": "Log Retry Outcome",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1780,
+        60
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_TABLE_ID_e04_events",
+          "cachedResultName": "e04_events"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "event_time": "={{ $(\"Evaluate CRM & Retry Budget\").item.json.now_iso }}",
+            "idempotency_key": "={{ $(\"Evaluate CRM & Retry Budget\").item.json.idempotency_key }}",
+            "email": "={{ $(\"Evaluate CRM & Retry Budget\").item.json.email }}",
+            "event_type": "={{ $(\"Evaluate CRM & Retry Budget\").item.json.event_type }}",
+            "details": "={{ $(\"Evaluate CRM & Retry Budget\").item.json.details }}"
+          },
+          "schema": [
+            {
+              "id": "event_time",
+              "displayName": "event_time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "idempotency_key",
+              "displayName": "idempotency_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "event_type",
+              "displayName": "event_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "details",
+              "displayName": "details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "fc3ba094-10c0-46b5-b90b-81fe3f92a7d6",
+      "name": "Summarize Worker Run",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2020,
+        60
+      ],
+      "parameters": {
+        "jsCode": "const evaluated = $('Evaluate CRM & Retry Budget').all().map(i => i.json).filter(r => r.mode !== 'empty');\nconst resolved = evaluated.filter(r => r.mode === 'resolved').length;\nconst requeued = evaluated.filter(r => r.mode === 'requeued').length;\nconst deadLetter = evaluated.filter(r => r.mode === 'dead_letter').length;\nreturn [{\n  json: {\n    status: 'processed',\n    total: evaluated.length,\n    resolved,\n    requeued,\n    dead_lettered: deadLetter\n  }\n}];"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "1d4a7013-8667-4276-802e-be88e3b60ce3",
+      "name": "Respond 200 Summary",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2260,
+        60
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "ff15b163-9127-49c8-b010-7b6faa282f8b",
+      "name": "Respond 200 Empty",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1300,
+        340
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { status: \"queue_empty\", total: 0, resolved: 0, requeued: 0, dead_lettered: 0 } }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "c4429b6e-b294-4047-b13f-8ee4e380459f",
+      "name": "Sticky Note a46b1494",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -190
+      ],
+      "parameters": {
+        "content": "## Retry Queue Worker (Zero-Loss Recovery + Dead-Letter Queue)\nReplays `pending` jobs from `e04_retry_queue` after CRM outages. After **3 failed attempts**, escalates to `dead_letter` + alert log.\n\n- **Endpoint:** `POST /webhook/e04-retry` · **Production:** attach a `Schedule Trigger` every 15 min.",
+        "color": 6,
+        "width": 980,
+        "height": 170
+      }
+    }
+  ],
+  "connections": {
+    "POST Run Retry Worker": {
+      "main": [
+        [
+          {
+            "node": "Read CRM Outage Flag",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read CRM Outage Flag": {
+      "main": [
+        [
+          {
+            "node": "Fetch Pending Retry Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Pending Retry Jobs": {
+      "main": [
+        [
+          {
+            "node": "Evaluate CRM & Retry Budget",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate CRM & Retry Budget": {
+      "main": [
+        [
+          {
+            "node": "Any Pending Jobs?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any Pending Jobs?": {
+      "main": [
+        [
+          {
+            "node": "Update Retry Queue Row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 200 Empty",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Retry Queue Row": {
+      "main": [
+        [
+          {
+            "node": "Update Lead Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Lead Record": {
+      "main": [
+        [
+          {
+            "node": "Log Retry Outcome",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Retry Outcome": {
+      "main": [
+        [
+          {
+            "node": "Summarize Worker Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize Worker Run": {
+      "main": [
+        [
+          {
+            "node": "Respond 200 Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all"
+  },
+  "pinData": {},
+  "tags": [],
+  "nodeGroups": [
+    {
+      "id": "debbf001-a8ee-4287-8c0c-bc45540c043f",
+      "name": "Process retry outcomes",
+      "nodeNames": [
+        "Update Retry Queue Row",
+        "Update Lead Record",
+        "Log Retry Outcome",
+        "Summarize Worker Run",
+        "Respond 200 Summary"
+      ],
+      "description": "Resolves recovered leads or escalates exhausted jobs to dead_letter with audit log."
+    },
+    {
+      "id": "39d954fe-2dbb-4125-92d7-0186ff6d74c9",
+      "name": "Evaluate pending jobs",
+      "nodeNames": [
+        "Read CRM Outage Flag",
+        "Fetch Pending Retry Jobs",
+        "Evaluate CRM & Retry Budget",
+        "Any Pending Jobs?"
+      ],
+      "description": "Loads outage flag and pending retry jobs, evaluates recovery or DLQ escalation."
+    }
+  ]
+}
