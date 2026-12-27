@@ -13,7 +13,8 @@
 <style>
 :root{--green:#1F4D3F;--mark:#CFE3D7;--ink:#14201b;--muted:#54635c;--line:#dde5e0}
 *{box-sizing:border-box}
-body{margin:0;color:var(--ink);font-family:"Schibsted Grotesk",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:17px;line-height:1.65}
+html{background:var(--green)}
+body{margin:0;background:#fff;color:var(--ink);font-family:"Schibsted Grotesk",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:17px;line-height:1.65}
 header{background:var(--green)}
 header div{max-width:760px;margin:0 auto;padding:18px 24px;display:flex;justify-content:space-between;align-items:center;gap:16px}
 header a{color:#fff;text-decoration:none;font-weight:800}
@@ -83,5 +84,28 @@ Member of the Austrian Economic Chamber (WKO Vienna)<br>
 Applicable rules: Austrian Trade Act (Gewerbeordnung), www.ris.bka.gv.at<br>
 VAT: small business, no VAT ID</p>
 </main>
+<script>
+(function () {
+  var root = document.documentElement;
+  function syncOverscroll() {
+    var max = root.scrollHeight - window.innerHeight;
+    var t = Math.min(160, Math.max(20, max / 2));
+    root.style.backgroundColor = (max > 0 && window.scrollY > t) ? '#ffffff' : '#1F4D3F';
+  }
+  window.addEventListener('scroll', syncOverscroll, { passive: true });
+  window.addEventListener('resize', syncOverscroll);
+  syncOverscroll();
+
+  try {
+    if (document.referrer) {
+      var r = new URL(document.referrer);
+      if (r.origin === location.origin && r.pathname !== location.pathname) {
+        var back = r.pathname + r.search + r.hash;
+        document.querySelectorAll('header a').forEach(function (a) { a.setAttribute('href', back); });
+      }
+    }
+  } catch (e) {}
+})();
+</script>
 </body>
 </html>

@@ -147,10 +147,7 @@ section{padding:64px 0}
 .media-caption{padding:14px 18px;border-top:1px solid var(--line);font-size:.93rem;color:var(--muted);line-height:1.55}
 .media-caption code{font-family:var(--mono);font-size:.84em;background:var(--paper);border:1px solid var(--line);border-radius:4px;padding:1px 5px;color:var(--ink)}
 
-.honesty{
-  background:var(--white);border:1px solid var(--line);border-left:3px solid var(--green);
-  border-radius:8px;padding:14px 18px;font-size:.94rem;color:var(--ink);margin-top:20px;
-}
+.arch-note{font-size:.9rem;color:var(--muted);margin:16px 2px 0;max-width:52rem}
 
 /* Two-column panels */
 .two{display:grid;grid-template-columns:1.05fr .95fr;gap:24px;align-items:start}
@@ -370,7 +367,7 @@ dialog.lightbox::backdrop{background:rgba(14,22,19,.95)}
       </div>
     </div>
 
-    <p class="honesty">Built on native n8n 2.x Data Tables so you can import and run all four workflows locally without connecting a live HubSpot or Pipedrive sandbox first.</p>
+    <p class="arch-note">Built on native n8n 2.x Data Tables so you can import and run all four workflows locally without connecting a live HubSpot or Pipedrive sandbox first.</p>
   </div>
 </section>
 
@@ -498,7 +495,7 @@ dialog.lightbox::backdrop{background:rgba(14,22,19,.95)}
 <footer>
   <div class="wrap">
     <span>© 2026 Musil Automation · Florian Musil, IT services, Vienna, Austria</span>
-    <span><a href="/privacy">Privacy notice &amp; legal notice</a> · <a href="/terms">Order terms</a></span>
+    <span><a href="/privacy">Privacy notice &amp; legal notice</a></span>
   </div>
 </footer>
 
@@ -567,6 +564,16 @@ dialog.lightbox::backdrop{background:rgba(14,22,19,.95)}
     document.documentElement.style.overflow = '';
     setZoom(false);
   });
+
+  var root = document.documentElement;
+  function syncOverscroll() {
+    var max = root.scrollHeight - window.innerHeight;
+    var t = Math.min(160, Math.max(20, max / 2));
+    root.style.backgroundColor = (max > 0 && window.scrollY > t) ? '#ffffff' : '#1F4D3F';
+  }
+  window.addEventListener('scroll', syncOverscroll, { passive: true });
+  window.addEventListener('resize', syncOverscroll);
+  syncOverscroll();
 })();
 </script>
 

@@ -112,7 +112,7 @@
         -220
       ],
       "parameters": {
-        "content": "## Global Error Handler (Shared Safety Net)\nLinked via **Settings → Error Workflow** on all E04 workflows. Catches unhandled production failures and writes structured diagnostics to `e04_events`.\n\n**Client handover:** attach Slack / Telegram / Email after `Format Error Payload`.",
+        "content": "## Global Error Handler (Shared Safety Net)\nLinked via **Settings → Error Workflow** on all workflows. Catches unhandled production failures and writes structured diagnostics to `e04_events`.\n\n**Client handover:** attach Slack / Telegram / Email after `Format Error Payload`.",
         "color": 3,
         "width": 680,
         "height": 190
