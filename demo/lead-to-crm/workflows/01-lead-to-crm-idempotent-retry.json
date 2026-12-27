@@ -1026,13 +1026,13 @@
       "typeVersion": 1,
       "position": [
         0,
-        -480
+        -340
       ],
       "parameters": {
-        "content": "## Lead → CRM (Idempotent + Retry)\nProduction-hardened intake flow — handles duplicates, invalid payloads, and CRM outages with **zero lost leads**.\n\n- **Endpoint:** `POST /webhook/e04-lead`\n- **Swap-in:** Replace `Sync Mock CRM API` with HubSpot / Pipedrive / GoHighLevel (keep `continueErrorOutput`).\n- **Storage:** Built-in n8n Data Tables (`e04_leads`, `e04_retry_queue`, `e04_events`).",
         "color": 7,
-        "width": 760,
-        "height": 220
+        "content": "## 1 · Validate & Block Duplicates\nDeterministic idempotency key stops repeat webhooks at **HTTP 200**",
+        "height": 145,
+        "width": 680
       }
     },
     {
@@ -1042,13 +1042,13 @@
       "typeVersion": 1,
       "position": [
         840,
-        -480
+        -340
       ],
       "parameters": {
-        "content": "### Happy Path · CRM Online\nStores lead as `active`, starts follow-up (`step=1`), logs `crm_synced`, returns **HTTP 201**.\n\nRepeat submissions with the same idempotency key stop early at **HTTP 200 `duplicate_blocked`**.",
         "color": 4,
-        "width": 600,
-        "height": 220
+        "content": "## 2 · Happy Path · CRM Online\nSyncs lead, schedules follow-up step 1, returns **HTTP 201**",
+        "height": 145,
+        "width": 580
       }
     },
     {
@@ -1058,13 +1058,13 @@
       "typeVersion": 1,
       "position": [
         1520,
-        -480
+        -340
       ],
       "parameters": {
-        "content": "### Failover Path · CRM 503 Outage (Zero Data Loss)\nQueues full payload in `e04_retry_queue` (`pending`, max 3 attempts), saves lead as `queued_for_retry`, logs alert event, returns **HTTP 202**.\n\nIn production, swap `Log Outage & Alert` for Slack / Telegram / Email.",
         "color": 3,
-        "width": 720,
-        "height": 220
+        "content": "## 3 · CRM Outage Queue · Zero Loss\nCatches API errors, queues payload for retry (max 3), returns **HTTP 202**",
+        "height": 145,
+        "width": 700
       }
     }
   ],
